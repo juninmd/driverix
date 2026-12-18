@@ -2,7 +2,7 @@
 //! restore point -> export current packages -> install -> verify. Nothing is installed
 //! unless the restore point and every backup export succeeded first.
 
-use crate::backup::{self, Manifest};
+use crate::backup::{self, Entry, Manifest};
 use crate::error::{Error, Result};
 use crate::guard::is_oem_inf;
 use crate::host::{Host, UpdateOutcome};
@@ -232,15 +232,11 @@ pub fn rollback(host: &dyn Host, root: &Path, backup_id: &str) -> Result<Rollbac
     match host.inventory() {
         Ok(after) => {
             for e in attempted {
-                let back = after
-                    .iter()
-                    .filter(|d| e.instance_ids.contains(&d.instance_id))
-                    .all(|d| d.version == e.old_version);
-                if back {
+                if restored(e, &after) {
                     report.restored += 1;
                 } else {
                     report.errors.push(format!(
-                        "{}: o dispositivo não voltou à versão {}",
+                        "{}: os dispositivos não voltaram à versão {}",
                         e.device_name, e.old_version
                     ));
                 }
@@ -251,6 +247,17 @@ pub fn rollback(host: &dyn Host, root: &Path, backup_id: &str) -> Result<Rollbac
         )),
     }
     Ok(report)
+}
+
+/// Every device the backup recorded must still be present and report the old version. A device
+/// that disappeared (unplugged/removed) proves nothing, so it must not count as restored.
+fn restored(entry: &Entry, after: &[Device]) -> bool {
+    !entry.instance_ids.is_empty()
+        && entry.instance_ids.iter().all(|id| {
+            after
+                .iter()
+                .any(|d| &d.instance_id == id && d.version == entry.old_version)
+        })
 }
 
 #[cfg(test)]

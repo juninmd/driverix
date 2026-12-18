@@ -466,6 +466,43 @@ fn rollback_does_not_claim_success_when_the_old_version_did_not_come_back() {
 }
 
 #[test]
+fn rollback_does_not_count_the_old_version_when_the_device_is_gone() {
+    let r = installed("gone");
+    let f = with_inventories(vec![Some(vec![dev("oem9.inf", 0)]), Some(vec![])]);
+    let rep = rollback(&f, &r, "10").unwrap();
+    assert_eq!((rep.restored, rep.errors.len()), (0, 1));
+    assert_eq!(f.calls(), ["secure", "delete oem9.inf", "add *.inf"]);
+}
+
+#[test]
+fn rollback_requires_every_device_sharing_a_package_to_show_the_old_version() {
+    let r = root("shared-partial");
+    let mut o = offer();
+    o.device_ids = vec!["PCI\\A".into(), "PCI\\B".into()];
+    let installer = with_inventories(vec![
+        Some(vec![
+            dev_at("PCI\\A", "oem7.inf", "1.0", 0),
+            dev_at("PCI\\B", "oem7.inf", "1.0", 0),
+        ]),
+        Some(vec![
+            dev_at("PCI\\A", "oem9.inf", "2.0", 0),
+            dev_at("PCI\\B", "oem9.inf", "2.0", 0),
+        ]),
+    ]);
+    install(&installer, &[o], &r, 10, &InstallOptions::default()).unwrap();
+    // After rollback only one of the two devices is present again.
+    let f = with_inventories(vec![
+        Some(vec![
+            dev_at("PCI\\A", "oem9.inf", "2.0", 0),
+            dev_at("PCI\\B", "oem9.inf", "2.0", 0),
+        ]),
+        Some(vec![dev_at("PCI\\A", "oem7.inf", "1.0", 0)]),
+    ]);
+    let rep = rollback(&f, &r, "10").unwrap();
+    assert_eq!((rep.restored, rep.errors.len()), (0, 1));
+}
+
+#[test]
 fn a_failed_delete_skips_the_add_and_reports() {
     let r = installed("delfail");
     let f = Fake {
