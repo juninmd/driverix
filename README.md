@@ -36,7 +36,7 @@ Detecta o hardware do Windows e atualiza os drivers pelo Windows Update, com pon
 | 🏷️ **Base de IDs** | Decodifica `VEN_`/`VID_` dos hardware IDs offline (fabricante e classe PCI), então um dispositivo sem nome ainda aparece como `PCI 10DE:2684 · Controlador de vídeo`. Drivers de terceiros com 3+ anos ganham o selo "antigo (3+ anos)". |
 | ⬆️ **Atualizações** | Pergunta ao Windows Update por drivers (`Type='Driver'`) e casa cada oferta com o dispositivo pelo hardware ID. A comparação é numérica (`10.9` < `10.10`) e **nunca faz downgrade**. |
 | 🛟 **Instalação segura** | Ponto de restauração → exporta o pacote atual (`pnputil /export-driver`) → instala → confere se o dispositivo ficou sem erro. Se qualquer passo antes da instalação falhar, nada é instalado. |
-| ⏪ **Rollback** | A aba Backups reinstala o pacote anterior e só conta como restaurado se o dispositivo voltar a reportar a versão antiga. |
+| ⏪ **Rollback** | A aba Backups reinstala o pacote anterior e só conta como restaurado se o dispositivo voltar a reportar a versão antiga. Backups antigos também podem ser apagados ali, com confirmação. |
 | 🧩 **Dispositivo sem driver** | Se o Gerenciador de Dispositivos reporta problema 28 (driver não instalado), o app oferece o driver compatível. Sem esse sinal, não adivinha. |
 | 🔒 **Confiança mínima na interface** | A interface só envia IDs. O backend revalida cada um contra a última busca (formato, presença, decisão `Newer`, admin, no máximo 25 por lote). |
 
@@ -84,6 +84,8 @@ bun tauri dev        # instalar e restaurar exigem terminal elevado
 ```
 
 Buscar não exige admin. Instalar e restaurar exigem; o app oferece **Reabrir como administrador**.
+
+> O build Rust embute `dist/` (`tauri::generate_context!`): num checkout limpo, rode `bun run build` uma vez antes dos comandos `cargo` abaixo.
 
 CLI somente leitura, boa para diagnóstico (nunca instala nada):
 

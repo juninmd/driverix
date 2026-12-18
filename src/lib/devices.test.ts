@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { Device } from "./api";
-import { devicesToTsv, sortDevices } from "./devices";
+import { devicesToTsv, indexDevices, selectDevices, sortDevices, sortIndexedDevices } from "./devices";
 
 const dev = (instanceId: string, extra: Partial<Device> = {}): Device =>
   ({
@@ -43,6 +43,47 @@ describe("sortDevices", () => {
 
   test("handles an empty list", () => {
     expect(sortDevices([], "oldest")).toEqual([]);
+  });
+});
+
+describe("indexed selection and sorting", () => {
+  const now = new Date("2026-10-19T12:00:00Z");
+  const list = [
+    dev("old-nic", { name: "Old NIC", class: "Net", date: "2020-01-01", provider: "Realtek", problemCode: 0 }),
+    dev("broken-audio", {
+      name: "Broken Audio",
+      class: "MEDIA",
+      date: "2025-01-01",
+      provider: "Realtek",
+      problemCode: 28,
+    }),
+    dev("inbox", { name: "Inbox", class: "System", date: "2006-06-21", provider: "Microsoft", problemCode: 0 }),
+  ];
+  const index = indexDevices(list, now);
+
+  test("filters by the precomputed old flag and returns the indexed entries", () => {
+    expect(index.map((e) => e.old)).toEqual([true, false, false]);
+    const oldOnly = selectDevices(index, { query: "", onlyProblems: false, onlyOld: true, cls: "" });
+    expect(oldOnly.map((e) => e.device.instanceId)).toEqual(["old-nic"]);
+    expect(oldOnly[0].old).toBe(true);
+  });
+
+  test("combines query, class and problem filters", () => {
+    const found = selectDevices(index, { query: "AUDIO", onlyProblems: true, onlyOld: false, cls: "MEDIA" });
+    expect(found.map((e) => e.device.instanceId)).toEqual(["broken-audio"]);
+    expect(found[0].old).toBe(false);
+  });
+
+  test("sorts indexed entries and keeps the precomputed flag with each device", () => {
+    const byOldest = sortIndexedDevices(index, "oldest");
+    expect(byOldest.map((e) => e.device.instanceId)).toEqual(["inbox", "old-nic", "broken-audio"]);
+    expect(byOldest.map((e) => e.old)).toEqual([false, true, false]);
+    expect(index.map((e) => e.device.instanceId)).toEqual(["old-nic", "broken-audio", "inbox"]);
+    expect(sortIndexedDevices(index, "problems").map((e) => e.device.instanceId)).toEqual([
+      "broken-audio",
+      "old-nic",
+      "inbox",
+    ]);
   });
 });
 
