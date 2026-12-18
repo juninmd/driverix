@@ -217,10 +217,24 @@ pub fn fmt_bytes(n: u64) -> String {
         v /= 1024.0;
         i += 1;
     }
-    if i == 0 || (v - v.round()).abs() < 0.05 || v >= 100.0 {
-        format!("{} {}", v.round() as u64, UNITS[i])
-    } else {
-        format!("{v:.1} {}", UNITS[i])
+    loop {
+        // Whole units from 100 up or near an integer; one decimal below that.
+        let whole = i == 0 || (v - v.round()).abs() < 0.05 || v >= 100.0;
+        let rounded = if whole {
+            v.round()
+        } else {
+            (v * 10.0).round() / 10.0
+        };
+        // Rounding can reach 1024 (1023.7 MB); show that in the next unit instead.
+        if rounded >= 1024.0 && i < UNITS.len() - 1 {
+            v /= 1024.0;
+            i += 1;
+            continue;
+        }
+        if whole {
+            return format!("{} {}", rounded as u64, UNITS[i]);
+        }
+        return format!("{v:.1} {}", UNITS[i]);
     }
 }
 
@@ -712,6 +726,9 @@ mod tests {
         assert_eq!(fmt_bytes(8 * 1024 * 1024 * 1024), "8 GB");
         assert_eq!(fmt_bytes(1536 * 1024 * 1024), "1.5 GB");
         assert_eq!(fmt_bytes(1000204886016), "932 GB");
+        // Rounding up must promote the unit instead of printing "1024 MB" / "1024 GB".
+        assert_eq!(fmt_bytes(1024u64.pow(3) - 1), "1 GB");
+        assert_eq!(fmt_bytes(1024u64.pow(4) - 1), "1 TB");
         assert_eq!(fmt_mhz(4500), "4.50 GHz");
         assert_eq!(fmt_mhz(800), "800 MHz");
         assert_eq!(fmt_uptime(93_784), "1 d 2 h 3 min");
