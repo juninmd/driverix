@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import { api, type InstallReport, type Offer } from "../lib/api";
 import { hresultHex } from "../lib/format";
+import { outcomeNote, summarizeOutcomes } from "../lib/installReport";
 import { Dialog } from "./Dialog";
 
 interface Props {
@@ -47,10 +48,7 @@ export function InstallFlow({ offers, onClose, onDone }: Props) {
   }, [running, onClose]);
 
   if (report) {
-    const failed = report.outcomes.filter((o) => o.resultCode !== 2);
-    // A selected update the Windows Update search no longer returns gets no outcome row at all.
-    // A failed Windows Update call leaves no outcomes; those updates were not "not found", so do not count them.
-    const missing = report.installError ? 0 : Math.max(0, offers.length - report.outcomes.length);
+    const { installed, failed, missing } = summarizeOutcomes(offers.length, report.outcomes, report.installError);
     return (
       <Dialog
         title={report.installError ? "Instalação não concluída" : "Instalação concluída"}
@@ -69,8 +67,7 @@ export function InstallFlow({ offers, onClose, onDone }: Props) {
         )}
         <p>{RESTORE_TEXT[report.restorePoint]}</p>
         <p>
-          {Math.max(0, offers.length - failed.length - missing)} de {offers.length} instalada(s). {report.backedUp}{" "}
-          pacote(s) com backup.
+          {installed} de {offers.length} instalada(s). {report.backedUp} pacote(s) com backup.
         </p>
         {missing > 0 && (
           <p className="error">
@@ -89,7 +86,7 @@ export function InstallFlow({ offers, onClose, onDone }: Props) {
                 return (
                   <li key={o.updateId}>
                     <strong>{title ?? o.updateId}</strong> · {hresultHex(o.hresult)}
-                    {o.note && `: ${o.note}`}
+                    {o.note && `: ${outcomeNote(o.note)}`}
                   </li>
                 );
               })}
