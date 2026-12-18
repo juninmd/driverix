@@ -173,9 +173,11 @@ fn token<'a>(id: &'a str, key: &str) -> Option<&'a str> {
 }
 
 fn class_of(ids: &[String]) -> Option<&'static str> {
-    ids.iter()
-        .filter_map(|id| id.strip_prefix("PCI\\CC_"))
-        .find_map(|cc| pci_class(cc.split(['&', '\\']).next().unwrap_or(cc)))
+    ids.iter().find_map(|id| {
+        let upper = id.to_ascii_uppercase();
+        let rest = upper.strip_prefix("PCI\\CC_")?;
+        pci_class(rest.split(['&', '\\']).next().unwrap_or(rest))
+    })
 }
 
 /// Reads the first PCI or USB ID found in the hardware IDs, then the compatible ones, because
@@ -268,6 +270,13 @@ mod tests {
         let id = identify(&[], &v(&["PCI\\CC_0280"])).unwrap();
         assert!(id.vendor.is_empty());
         assert_eq!(id.hint, "Placa de rede sem fio");
+    }
+
+    #[test]
+    fn lowercase_ids_keep_the_class_hint() {
+        let id = identify(&v(&["pci\\ven_10de&dev_2684"]), &v(&["pci\\cc_0300"])).unwrap();
+        assert_eq!(id.vendor, "NVIDIA");
+        assert_eq!(id.hint, "PCI 10DE:2684 · Controlador de vídeo");
     }
 
     #[test]
