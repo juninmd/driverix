@@ -83,9 +83,100 @@
     },
   ];
 
+  const row = (label, value, meter = null) => ({ label, value, meter, heading: false });
+  const heading = (label) => ({ label, value: "", meter: null, heading: true });
+  const hardware = {
+    sections: [
+      {
+        id: "summary",
+        title: "Resumo",
+        rows: [
+          row("Computador", "DEMO-PC"),
+          row("Sistema operacional", "Microsoft Windows 11 Pro"),
+          row("Placa-mãe", "ASUSTeK COMPUTER INC. ROG STRIX B650E-F GAMING WIFI"),
+          row("Processador", "AMD Ryzen 7 7800X3D"),
+          row("Memória", "16 GB"),
+          row("Vídeo", "NVIDIA GeForce RTX 4070 (12 GB)"),
+        ],
+      },
+      {
+        id: "os",
+        title: "Sistema operacional",
+        rows: [
+          row("Nome", "Microsoft Windows 11 Pro"),
+          row("Versão", "10.0.22631"),
+          row("Arquitetura", "64 bits"),
+          row("Instalado em", "15/01/2024"),
+        ],
+      },
+      {
+        id: "board",
+        title: "Placa-mãe e BIOS",
+        rows: [
+          row("Fabricante", "ASUSTeK COMPUTER INC."),
+          row("Modelo", "ROG STRIX B650E-F GAMING WIFI"),
+          row("Versão", "2604"),
+          row("Data", "23/02/2024"),
+        ],
+      },
+      {
+        id: "cpu",
+        title: "Processador",
+        rows: [
+          row("Modelo", "AMD Ryzen 7 7800X3D 8-Core Processor"),
+          row("Núcleos", "8"),
+          row("Threads", "16"),
+          row("Clock", "4.2 GHz"),
+          row("Uso", "18 %", 18),
+        ],
+      },
+      {
+        id: "memory",
+        title: "Memória",
+        rows: [
+          row("Instalada", "16 GB"),
+          row("Em uso", "11.4 GB de 15.3 GB", 74),
+          row("Slots ocupados", "2 de 4"),
+          heading("DIMM_A1"),
+          row("Capacidade", "8 GB DDR5 5600 MT/s"),
+          row("Fabricante", "Kingston"),
+          row("Modelo", "KF556C40-8"),
+          heading("DIMM_B1"),
+          row("Capacidade", "8 GB DDR5 5600 MT/s"),
+          row("Fabricante", "Kingston"),
+          row("Modelo", "KF556C40-8"),
+        ],
+      },
+      {
+        id: "video",
+        title: "Vídeo",
+        rows: [
+          row("Placa de vídeo", "NVIDIA GeForce RTX 4070"),
+          row("Memória de vídeo", "12 GB"),
+          row("Driver", "31.0.15.3623"),
+        ],
+      },
+      {
+        id: "storage",
+        title: "Armazenamento",
+        rows: [heading("C: Sistema"), row("Capacidade", "1 TB"), row("Livre", "250 GB", 75)],
+      },
+      {
+        id: "network",
+        title: "Rede",
+        rows: [
+          row("Adaptador", "Intel(R) Wi-Fi 6E AX211 160MHz"),
+          row("Adaptador", "Realtek PCIe 2.5GbE Family Controller"),
+        ],
+      },
+    ],
+    report: "Driverix - Relatório de hardware (dados de demonstração)\n",
+  };
+
   const handlers = {
     get_status: () => ({ elevated: true, backupsDir: "C:\\ProgramData\\Driverix\\backups" }),
     load_devices: () => devices,
+    load_hardware: () => hardware,
     scan_updates: () => ({ devices, offers }),
     list_backups: () => backups,
     cancel_operation: () => null,
