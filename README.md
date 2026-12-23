@@ -85,6 +85,8 @@ bun tauri dev        # instalar e restaurar exigem terminal elevado
 
 Buscar não exige admin. Instalar e restaurar exigem; o app oferece **Reabrir como administrador**.
 
+> O build Rust embute `dist/` (`tauri::generate_context!`): num checkout limpo, rode `bun run build` uma vez antes dos comandos `cargo` abaixo.
+
 CLI somente leitura, boa para diagnóstico (nunca instala nada):
 
 ```bash

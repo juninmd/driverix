@@ -1,7 +1,14 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import type { Device } from "../lib/api";
-import { DEVICE_SORTS, type DeviceSort, devicesToTsv, indexDevices, selectDevices, sortDevices } from "../lib/devices";
-import { formatDate, isOldDriver, problemText } from "../lib/format";
+import {
+  DEVICE_SORTS,
+  type DeviceSort,
+  devicesToTsv,
+  indexDevices,
+  selectDevices,
+  sortIndexedDevices,
+} from "../lib/devices";
+import { formatDate, problemText } from "../lib/format";
 
 export function Devices({ devices }: { devices: Device[] }) {
   const [query, setQuery] = useState("");
@@ -41,7 +48,7 @@ export function Devices({ devices }: { devices: Device[] }) {
   const classes = useMemo(() => [...new Set(devices.map((d) => d.class).filter(Boolean))].sort(), [devices]);
   const index = useMemo(() => indexDevices(devices), [devices]);
   const shown = useMemo(
-    () => sortDevices(selectDevices(index, { query: deferredQuery, onlyProblems, onlyOld, cls }), sort),
+    () => sortIndexedDevices(selectDevices(index, { query: deferredQuery, onlyProblems, onlyOld, cls }), sort),
     [index, deferredQuery, onlyProblems, onlyOld, cls, sort],
   );
 
@@ -84,7 +91,7 @@ export function Devices({ devices }: { devices: Device[] }) {
           type="button"
           onClick={async () => {
             try {
-              await navigator.clipboard.writeText(devicesToTsv(shown));
+              await navigator.clipboard.writeText(devicesToTsv(shown.map((e) => e.device)));
               setCopied("ok");
             } catch {
               setCopied("fail");
@@ -115,7 +122,7 @@ export function Devices({ devices }: { devices: Device[] }) {
           </tr>
         </thead>
         <tbody>
-          {shown.map((d) => (
+          {shown.map(({ device: d, old }) => (
             <tr key={d.instanceId}>
               <td>
                 <div className="title">{d.name || d.instanceId}</div>
@@ -126,7 +133,7 @@ export function Devices({ devices }: { devices: Device[] }) {
               <td className="mono">{d.version || "—"}</td>
               <td>
                 {formatDate(d.date)}
-                {isOldDriver(d.date, d.provider) && (
+                {old && (
                   <span className="chip warn" title="Driver de terceiros com 3 anos ou mais">
                     antigo (3+ anos)
                   </span>
