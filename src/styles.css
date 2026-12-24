@@ -127,6 +127,7 @@ input[type="search"] {
 }
 
 .banner,
+.notice,
 .error,
 .okbox,
 .progress,
@@ -140,6 +141,10 @@ input[type="search"] {
   align-items: center;
   gap: 0.9rem;
   flex-wrap: wrap;
+  background: color-mix(in srgb, var(--warn) 14%, var(--panel));
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--line));
+}
+.notice {
   background: color-mix(in srgb, var(--warn) 14%, var(--panel));
   border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--line));
 }

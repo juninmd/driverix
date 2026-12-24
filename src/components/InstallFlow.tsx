@@ -48,7 +48,15 @@ export function InstallFlow({ offers, onClose, onDone }: Props) {
   }, [running, onClose]);
 
   if (report) {
-    const { installed, failed, missing } = summarizeOutcomes(offers.length, report.outcomes, report.installError);
+    const { installed, failed, awaitingEula, missing } = summarizeOutcomes(
+      offers.length,
+      report.outcomes,
+      report.installError,
+    );
+    const titleOf = (updateId: string) => {
+      const id = updateId.toLowerCase();
+      return offers.find((x) => x.candidate.updateId.toLowerCase() === id)?.candidate.title ?? updateId;
+    };
     return (
       <Dialog
         title={report.installError ? "Instalação não concluída" : "Instalação concluída"}
@@ -80,18 +88,35 @@ export function InstallFlow({ offers, onClose, onDone }: Props) {
               {failed.length} {failed.length === 1 ? "falhou" : "falharam"}:
             </p>
             <ul className="plain">
-              {failed.map((o) => {
-                const id = o.updateId.toLowerCase();
-                const title = offers.find((x) => x.candidate.updateId.toLowerCase() === id)?.candidate.title;
-                return (
-                  <li key={o.updateId}>
-                    <strong>{title ?? o.updateId}</strong> · {hresultHex(o.hresult)}
-                    {o.note && `: ${outcomeNote(o.note)}`}
-                  </li>
-                );
-              })}
+              {failed.map((o) => (
+                <li key={o.updateId}>
+                  <strong>{titleOf(o.updateId)}</strong>
+                  {o.hresult !== 0 && ` · ${hresultHex(o.hresult)}`}
+                  {o.note && `: ${outcomeNote(o.note)}`}
+                </li>
+              ))}
             </ul>
           </>
+        )}
+        {awaitingEula.length > 0 && (
+          <div className="notice" role="status">
+            <p>
+              {awaitingEula.length === 1
+                ? "1 não foi instalada porque pede a aceitação de um contrato de licença:"
+                : `${awaitingEula.length} não foram instaladas porque pedem a aceitação de um contrato de licença:`}
+            </p>
+            <ul className="plain">
+              {awaitingEula.map((o) => (
+                <li key={o.updateId}>
+                  <strong>{titleOf(o.updateId)}</strong>
+                </li>
+              ))}
+            </ul>
+            <p>
+              O Driverix nunca aceita contratos por você. Aceite em Configurações, Windows Update, Opções avançadas,
+              Atualizações opcionais, e busque de novo.
+            </p>
+          </div>
         )}
         {!report.verified && (
           <p className="error">
