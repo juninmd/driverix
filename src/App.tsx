@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Backups } from "./components/Backups";
-import { Devices } from "./components/Devices";
+import { DevicesTab } from "./components/DevicesTab";
 import { Hardware } from "./components/Hardware";
 import { InstallFlow } from "./components/InstallFlow";
 import { Updates } from "./components/Updates";
+import { useDevices } from "./hooks/useDevices";
 import { useHardware } from "./hooks/useHardware";
 import { useScan } from "./hooks/useScan";
 import { api, type Offer, type Status } from "./lib/api";
@@ -18,6 +19,7 @@ const PHASE_TEXT = {
 export default function App() {
   const { state, last, start, cancel } = useScan();
   const hardware = useHardware();
+  const inventory = useDevices();
   // Null until the backend answers, so the admin banner does not flash on an elevated launch.
   const [status, setStatus] = useState<Status | null>(null);
   const [statusError, setStatusError] = useState("");
@@ -161,8 +163,9 @@ export default function App() {
           ) : (
             <p className="empty">Clique em “Buscar atualizações” para começar.</p>
           ))}
-        {tab === "devices" &&
-          (result ? <Devices devices={devices} /> : <p className="empty">Faça uma busca para listar o hardware.</p>)}
+        {tab === "devices" && (
+          <DevicesTab scanned={result?.devices ?? null} inventory={inventory.state} onLoad={inventory.load} />
+        )}
         {tab === "hardware" && <Hardware state={hardware.state} onLoad={hardware.load} />}
         {tab === "backups" && <Backups elevated={elevated} refreshKey={backupsKey} />}
       </main>
