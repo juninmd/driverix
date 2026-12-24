@@ -1,7 +1,7 @@
 //! The only Tauri surface. Every mutating command takes IDs, never paths, and re-validates them
 //! against the last scan in `guard`.
 
-use crate::backup::{self, Manifest};
+use crate::backup::{self, Listing};
 use crate::error::Error;
 use crate::guard;
 use crate::hardware::{self, HardwareView};
@@ -153,7 +153,7 @@ pub async fn install_updates(
 }
 
 #[tauri::command]
-pub fn list_backups() -> Vec<Manifest> {
+pub fn list_backups() -> Listing {
     backup::list(&sys::backups_root())
 }
 

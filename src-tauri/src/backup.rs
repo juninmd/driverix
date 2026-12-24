@@ -2,6 +2,7 @@ use crate::error::{Error, Result};
 use crate::guard::{is_backup_id, is_oem_inf};
 use crate::model::Device;
 use serde::{Deserialize, Serialize};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -77,7 +78,14 @@ pub fn plan_entries(devices: &[Device], target_ids: &[String]) -> Vec<Entry> {
 pub fn write_manifest(root: &Path, m: &Manifest) -> Result<()> {
     let dir = dir_for(root, &m.id)?;
     std::fs::create_dir_all(&dir)?;
-    std::fs::write(dir.join("manifest.json"), serde_json::to_vec_pretty(m)?)?;
+    // Written aside, flushed and renamed: a crash or a full disk while writing must not leave half a
+    // manifest, because this record is the only way back to the exported drivers.
+    let tmp = dir.join("manifest.json.tmp");
+    let mut file = std::fs::File::create(&tmp)?;
+    file.write_all(&serde_json::to_vec_pretty(m)?)?;
+    file.sync_all()?;
+    drop(file);
+    std::fs::rename(tmp, dir.join("manifest.json"))?;
     Ok(())
 }
 
@@ -98,19 +106,52 @@ pub fn read_manifest(root: &Path, id: &str) -> Result<Manifest> {
     Ok(m)
 }
 
-/// Newest first; unreadable folders are skipped so one corrupt backup does not hide the others.
-pub fn list(root: &Path) -> Vec<Manifest> {
+/// A backup folder whose manifest could not be read. Its exported drivers may still be on disk.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Unreadable {
+    pub id: String,
+    pub reason: String,
+}
+
+#[derive(Debug, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Listing {
+    /// Newest first.
+    pub backups: Vec<Manifest>,
+    /// Reported instead of hidden, so a damaged backup never reads as "no backup".
+    pub unreadable: Vec<Unreadable>,
+}
+
+/// One corrupt backup neither hides the others nor disappears.
+pub fn list(root: &Path) -> Listing {
+    let mut out = Listing::default();
     let Ok(rd) = std::fs::read_dir(root) else {
-        return Vec::new();
+        return out;
     };
-    let mut all: Vec<Manifest> = rd
+    let ids = rd
         .filter_map(|e| e.ok())
         .filter_map(|e| e.file_name().into_string().ok())
-        .filter(|id| is_backup_id(id))
-        .filter_map(|id| read_manifest(root, &id).ok())
-        .collect();
-    all.sort_by_key(|m| std::cmp::Reverse(m.created_unix));
-    all
+        .filter(|id| is_backup_id(id) && root.join(id).is_dir());
+    for id in ids {
+        match read_manifest(root, &id) {
+            Ok(m) => out.backups.push(m),
+            Err(e) => out.unreadable.push(Unreadable {
+                id,
+                reason: match e {
+                    // The manifest is written before anything is installed, so this run changed nothing.
+                    Error::Io(io) if io.kind() == std::io::ErrorKind::NotFound => {
+                        "sem manifest.json, a cópia parou antes da instalação".into()
+                    }
+                    other => other.to_string(),
+                },
+            }),
+        }
+    }
+    out.backups
+        .sort_by_key(|m| std::cmp::Reverse(m.created_unix));
+    out.unreadable.sort_by(|a, b| b.id.cmp(&a.id));
+    out
 }
 
 /// Removes one backup folder. Only the folder named by a valid id is touched, and a junction is
@@ -187,7 +228,7 @@ mod tests {
             };
             write_manifest(&root, &m).unwrap();
             assert!(read_manifest(&root, "7").is_err(), "accepted {evil}");
-            assert!(list(&root).is_empty());
+            assert!(list(&root).backups.is_empty());
         }
         std::fs::remove_dir_all(root).unwrap();
     }
@@ -204,12 +245,54 @@ mod tests {
             };
             write_manifest(&root, &m).unwrap();
         }
-        let all = list(&root);
+        let all = list(&root).backups;
         assert_eq!(
             all.iter().map(|m| m.id.as_str()).collect::<Vec<_>>(),
             ["200", "100"]
         );
         assert_eq!(read_manifest(&root, "100").unwrap().created_unix, 100);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_damaged_manifest_is_reported_next_to_the_good_backups() {
+        let root = tmp("damaged");
+        let good = Manifest {
+            id: "100".into(),
+            created_unix: 100,
+            restore_point: "created".into(),
+            entries: vec![],
+        };
+        write_manifest(&root, &good).unwrap();
+        // Cut in the middle, as a power loss during a plain write leaves it.
+        std::fs::create_dir_all(root.join("200")).unwrap();
+        std::fs::write(root.join("200").join("manifest.json"), b"{\"id\": \"20").unwrap();
+        // Exported drivers, but the run ended before the manifest was written.
+        std::fs::create_dir_all(root.join("300").join("oem7")).unwrap();
+        let all = list(&root);
+        assert_eq!(all.backups, vec![good]);
+        let ids: Vec<&str> = all.unreadable.iter().map(|u| u.id.as_str()).collect();
+        assert_eq!(ids, ["300", "200"]);
+        assert!(all.unreadable[0].reason.contains("sem manifest.json"));
+        assert!(all.unreadable[1].reason.contains("dados inválidos"));
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_write_that_fails_half_way_keeps_the_previous_manifest() {
+        let root = tmp("atomic");
+        let mut m = Manifest {
+            id: "9".into(),
+            created_unix: 1,
+            restore_point: "created".into(),
+            entries: vec![],
+        };
+        write_manifest(&root, &m).unwrap();
+        // A directory in the way of the temporary file makes the next write fail before the rename.
+        std::fs::create_dir_all(root.join("9").join("manifest.json.tmp")).unwrap();
+        m.created_unix = 2;
+        assert!(write_manifest(&root, &m).is_err());
+        assert_eq!(read_manifest(&root, "9").unwrap().created_unix, 1);
         std::fs::remove_dir_all(root).unwrap();
     }
 

@@ -178,7 +178,7 @@
     load_devices: () => devices,
     load_hardware: () => hardware,
     scan_updates: () => ({ devices, offers }),
-    list_backups: () => backups,
+    list_backups: () => ({ backups, unreadable: [] }),
     cancel_operation: () => null,
   };
 
