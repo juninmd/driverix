@@ -290,6 +290,8 @@ main {
 }
 
 .backdrop {
+  /* Above the sticky table header (z-index 1), which would otherwise paint over the dialog. */
+  z-index: 10;
   position: fixed;
   inset: 0;
   display: grid;
