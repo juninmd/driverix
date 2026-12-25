@@ -59,18 +59,19 @@ function Run($updates) {
   @($rows | ForEach-Object { $_ })
 }
 
-$rows = Run @((Update 'good' 2), (Update 'lost' 4 -2145124318))
+# @() at the call: a lone result leaves the function unwrapped, and 5.1 gives a PSCustomObject no Count.
+$rows = @(Run @((Update 'good' 2), (Update 'lost' 4 -2145124318)))
 Check 'only the downloaded update reaches Install()' ($global:installed -join ',') 'good'
 $lost = $rows | Where-Object updateId -eq 'lost'
 Check 'the lost one says the download failed' $lost.note 'download'
 Check 'and keeps the real cause (0x80240022)' $lost.hresult -2145124318
 Check 'every update is reported once' $rows.Count 2
 
-$rows = Run @((Update 'lost' 4 -2145124318))
+$rows = @(Run @((Update 'lost' 4 -2145124318)))
 Check 'nothing downloaded: Install() is not called' $global:installed.Count 0
 Check 'and the failure is still reported' $rows.Count 1
 
-$rows = Run @((Update 'contract' 2 0 $false), (Update 'good' 2))
+$rows = @(Run @((Update 'contract' 2 0 $false), (Update 'good' 2)))
 Check 'an unaccepted EULA is never installed' ($global:installed -join ',') 'good'
 Check 'and is reported as such' ($rows | Where-Object updateId -eq 'contract').note 'eula'
 
