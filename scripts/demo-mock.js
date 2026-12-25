@@ -180,6 +180,23 @@
     scan_updates: () => ({ devices, offers }),
     list_backups: () => backups,
     cancel_operation: () => null,
+    install_updates: ({ updateIds }) => ({
+      backupId: "1790000000",
+      restorePoint: "created",
+      backedUp: updateIds.length,
+      outcomes: updateIds.map((updateId) => ({
+        updateId,
+        resultCode: 2,
+        hresult: 0,
+        rebootRequired: true,
+        note: "",
+      })),
+      rebootRequired: true,
+      problemDevices: [],
+      staleDevices: [],
+      verified: true,
+      installError: null,
+    }),
   };
 
   let cbId = 1;
@@ -189,11 +206,11 @@
     unregisterCallback() {},
     convertFileSrc: (p) => p,
     metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main", windowLabel: "main" } },
-    invoke: async (cmd) => {
+    invoke: async (cmd, args) => {
       if (cmd.startsWith("plugin:event|")) return 0;
       const h = handlers[cmd];
       if (!h) throw new Error(`demo mock: unhandled ${cmd}`);
-      return h();
+      return h(args);
     },
   };
 })();
