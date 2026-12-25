@@ -1,3 +1,4 @@
+use crate::digest::FileDigest;
 use crate::error::{Error, Result};
 use crate::guard::{is_backup_id, is_oem_inf};
 use crate::model::Device;
@@ -13,6 +14,9 @@ pub struct Entry {
     /// Package the devices used before the update (`oem7.inf`).
     pub old_inf: String,
     pub old_version: String,
+    /// What was exported, checked before a rollback. Empty in backups made before this was recorded.
+    #[serde(default)]
+    pub files: Vec<FileDigest>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -68,6 +72,7 @@ pub fn plan_entries(devices: &[Device], target_ids: &[String]) -> Vec<Entry> {
                 device_name: d.name.clone(),
                 old_inf: d.inf.clone(),
                 old_version: d.version.clone(),
+                files: Vec::new(),
             }),
         }
     }
@@ -183,6 +188,7 @@ mod tests {
                     device_name: String::new(),
                     old_inf: evil.into(),
                     old_version: String::new(),
+                    files: vec![],
                 }],
             };
             write_manifest(&root, &m).unwrap();

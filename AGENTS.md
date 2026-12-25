@@ -37,6 +37,7 @@ Driverix: Tauri 2 desktop driver updater for Windows. Rust backend (`src-tauri/`
 - Downgrades never install: `Decision::Older`/`Same`/`Unknown` are not installable, and one downgrading device blocks a shared offer.
 - Backups live in `%SystemDrive%\ProgramData\Driverix\backups`, locked down by `Host::secure_dir` (owner Administrators, write for SYSTEM/admins only, junctions refused before creating any directory) before the first export. Never move them to the user profile: rollback re-installs from there as admin. `read_manifest` accepts only `oemN.inf` names.
 - Rollback reads the package to delete from a fresh inventory (never from the manifest), deletes it without `/force`, re-adds the exported one, and counts success only if the devices report the old version. pnputil will not install a lower-ranked package over a present better one, hence delete first.
+- The manifest records the SHA-256 of every exported file (`digest.rs`). Rollback compares them before it deletes anything and skips an entry that differs. Backups without hashes are older and are still restored.
 - Install and rollback are not cancellable (they get a flag nobody sets); `cancel_operation` only stops a scan. `run_process` puts a timeout on every child, `pnputil` included.
 - System tools run from `GetSystemDirectoryW` by absolute path, never via `PATH` or env vars.
 - EULAs are never auto-accepted; an update with an unaccepted EULA is reported, not installed.

@@ -1,5 +1,6 @@
 pub mod backup;
 mod commands;
+pub mod digest;
 pub mod error;
 pub mod guard;
 pub mod hardware;

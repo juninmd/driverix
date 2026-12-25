@@ -411,6 +411,39 @@ fn rollback_keeps_the_current_driver_when_the_backup_package_has_no_inf() {
 }
 
 #[test]
+fn rollback_keeps_the_current_driver_when_a_backup_file_changed() {
+    let r = installed("tampered");
+    let pkg = backup::package_dir(&r.join("10"), "oem7.inf");
+    std::fs::write(pkg.join("a.inf"), b"y").unwrap();
+    let f = with_inventories(vec![Some(vec![dev("oem9.inf", 0)])]);
+    let rep = rollback(&f, &r, "10").unwrap();
+    assert_eq!(rep.restored, 0);
+    assert_eq!(
+        rep.errors,
+        ["NIC: o backup não confere (a.inf mudou desde a cópia); o driver atual foi mantido"]
+    );
+    assert_eq!(f.calls(), ["secure"], "nothing was deleted or added");
+}
+
+#[test]
+fn a_backup_made_before_the_hashes_can_still_be_restored() {
+    let r = installed("legacy");
+    let path = r.join("10").join("manifest.json");
+    let mut m: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    let entry = m["entries"][0].as_object_mut().unwrap();
+    assert!(
+        entry.remove("files").is_some(),
+        "the install records the files"
+    );
+    std::fs::write(&path, m.to_string()).unwrap();
+    let f = with_inventories(vec![
+        Some(vec![dev("oem9.inf", 0)]),
+        Some(vec![dev("oem3.inf", 0).with_version("1.0")]),
+    ]);
+    assert_eq!(rollback(&f, &r, "10").unwrap().restored, 1);
+}
+
+#[test]
 fn rollback_works_even_if_the_install_never_recorded_the_new_package() {
     // Install interrupted: the manifest holds only the old package; the device already runs oem9.
     let r = root("interrupted");
