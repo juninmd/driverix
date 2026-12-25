@@ -281,11 +281,32 @@ fn fmt_unix_date(secs: u64) -> String {
     format!("{day:02}/{month:02}/{year}")
 }
 
+/// Firmware and Windows fill unknown fields with these words instead of leaving them empty.
+fn is_placeholder(s: &str) -> bool {
+    const WORDS: [&str; 5] = [
+        "none",
+        "unknown",
+        "unspecified",
+        "default string",
+        "to be filled by o.e.m.",
+    ];
+    let s = s.trim();
+    s.is_empty() || WORDS.iter().any(|w| s.eq_ignore_ascii_case(w))
+}
+
 fn or_dash(s: &str) -> String {
-    if s.trim().is_empty() {
+    if is_placeholder(s) {
         "—".into()
     } else {
         s.trim().to_string()
+    }
+}
+
+/// Windows reports 0 or 1 Hz for "the default rate of the hardware", not as a measurement.
+fn fmt_mode(g: &Gpu) -> String {
+    match g.refresh_hz {
+        0 | 1 => format!("{}×{}", g.width, g.height),
+        hz => format!("{}×{} a {hz} Hz", g.width, g.height),
     }
 }
 
@@ -293,7 +314,7 @@ fn join_nonempty(parts: &[&str]) -> String {
     let joined: Vec<&str> = parts
         .iter()
         .copied()
-        .filter(|p| !p.trim().is_empty())
+        .filter(|p| !is_placeholder(p))
         .collect();
     or_dash(&joined.join(" "))
 }
@@ -537,10 +558,7 @@ pub fn sections(info: &HardwareInfo) -> Vec<Section> {
                 ]),
             );
             if g.width > 0 {
-                b.row(
-                    "Resolução",
-                    format!("{}×{} a {} Hz", g.width, g.height, g.refresh_hz),
-                );
+                b.row("Resolução", fmt_mode(g));
             }
         }
     }));
@@ -841,5 +859,27 @@ mod tests {
     fn meters_never_exceed_100() {
         assert_eq!(pct(5, 0), None);
         assert_eq!(pct(200, 100), Some(100));
+    }
+
+    #[test]
+    fn placeholders_of_a_virtual_machine_read_as_unknown() {
+        // What the script returned on a Hyper-V machine.
+        let info = parse(
+            r#"{"cpus":[{"name":"CPU","socket":"None"}],
+                "memory":{"slots":1,"modules":[{"slot":"M0001","sizeBytes":1073741824,"part":"None"}]},
+                "gpus":[{"name":"Hyper-V","width":1024,"height":768,"refreshHz":1}],
+                "disks":[{"model":"Msft Virtual Disk","media":"Unspecified","bus":"SAS"}]}"#,
+        )
+        .unwrap();
+        let report = render_report(&sections(&info));
+        assert!(
+            !report.contains("None") && !report.contains("Unspecified"),
+            "{report}"
+        );
+        assert!(report.contains("SAS"));
+        assert!(
+            report.contains("1024×768") && !report.contains("Hz\n"),
+            "{report}"
+        );
     }
 }
