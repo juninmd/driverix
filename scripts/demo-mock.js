@@ -66,6 +66,7 @@
       id: "1730000000",
       createdUnix: 1730000000,
       restorePoint: "created",
+      sizeBytes: 46_400_000,
       entries: [
         {
           instanceIds: [devices[1].instanceId],

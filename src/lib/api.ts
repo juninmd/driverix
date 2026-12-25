@@ -92,6 +92,8 @@ export interface Backup {
   createdUnix: number;
   restorePoint: string;
   entries: BackupEntry[];
+  /** Space the backup takes on disk, manifest included. */
+  sizeBytes: number;
 }
 
 /** A backup folder whose manifest could not be read; the exported drivers may still be there. */

@@ -114,13 +114,39 @@ pub struct Unreadable {
     pub reason: String,
 }
 
+/// A manifest plus what it costs on disk, which is measured on every read and never stored.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Listed {
+    #[serde(flatten)]
+    pub manifest: Manifest,
+    pub size_bytes: u64,
+}
+
 #[derive(Debug, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Listing {
     /// Newest first.
-    pub backups: Vec<Manifest>,
+    pub backups: Vec<Listed>,
     /// Reported instead of hidden, so a damaged backup never reads as "no backup".
     pub unreadable: Vec<Unreadable>,
+}
+
+/// Bytes below `dir`. Links are not followed and unreadable entries count as zero: this is a hint for
+/// the user, not a check.
+fn size_of(dir: &Path) -> u64 {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return 0;
+    };
+    entries
+        .flatten()
+        .filter(|e| !crate::sys::is_reparse_point(&e.path()))
+        .map(|e| match e.metadata() {
+            Ok(m) if m.is_dir() => size_of(&e.path()),
+            Ok(m) => m.len(),
+            Err(_) => 0,
+        })
+        .sum()
 }
 
 /// One corrupt backup neither hides the others nor disappears.
@@ -135,7 +161,10 @@ pub fn list(root: &Path) -> Listing {
         .filter(|id| is_backup_id(id) && root.join(id).is_dir());
     for id in ids {
         match read_manifest(root, &id) {
-            Ok(m) => out.backups.push(m),
+            Ok(manifest) => out.backups.push(Listed {
+                size_bytes: size_of(&root.join(&id)),
+                manifest,
+            }),
             Err(e) => out.unreadable.push(Unreadable {
                 id,
                 reason: match e {
@@ -149,7 +178,7 @@ pub fn list(root: &Path) -> Listing {
         }
     }
     out.backups
-        .sort_by_key(|m| std::cmp::Reverse(m.created_unix));
+        .sort_by_key(|b| std::cmp::Reverse(b.manifest.created_unix));
     out.unreadable.sort_by(|a, b| b.id.cmp(&a.id));
     out
 }
@@ -247,7 +276,9 @@ mod tests {
         }
         let all = list(&root).backups;
         assert_eq!(
-            all.iter().map(|m| m.id.as_str()).collect::<Vec<_>>(),
+            all.iter()
+                .map(|b| b.manifest.id.as_str())
+                .collect::<Vec<_>>(),
             ["200", "100"]
         );
         assert_eq!(read_manifest(&root, "100").unwrap().created_unix, 100);
@@ -270,11 +301,35 @@ mod tests {
         // Exported drivers, but the run ended before the manifest was written.
         std::fs::create_dir_all(root.join("300").join("oem7")).unwrap();
         let all = list(&root);
-        assert_eq!(all.backups, vec![good]);
+        assert_eq!(all.backups.len(), 1);
+        assert_eq!(all.backups[0].manifest, good);
         let ids: Vec<&str> = all.unreadable.iter().map(|u| u.id.as_str()).collect();
         assert_eq!(ids, ["300", "200"]);
         assert!(all.unreadable[0].reason.contains("sem manifest.json"));
         assert!(all.unreadable[1].reason.contains("dados inválidos"));
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn the_size_counts_every_file_of_the_backup() {
+        let root = tmp("size");
+        let m = Manifest {
+            id: "100".into(),
+            created_unix: 100,
+            restore_point: "created".into(),
+            entries: vec![],
+        };
+        write_manifest(&root, &m).unwrap();
+        let manifest = list(&root).backups[0].size_bytes;
+        assert!(manifest > 0);
+        let nested = root.join("100").join("oem7").join("x64");
+        std::fs::create_dir_all(&nested).unwrap();
+        std::fs::write(nested.join("a.sys"), vec![0u8; 5000]).unwrap();
+        std::fs::write(root.join("100").join("oem7").join("a.inf"), b"abc").unwrap();
+        assert_eq!(list(&root).backups[0].size_bytes, manifest + 5003);
+        let json = serde_json::to_value(list(&root)).unwrap();
+        assert_eq!(json["backups"][0]["sizeBytes"], manifest + 5003);
+        assert_eq!(json["backups"][0]["createdUnix"], 100);
         std::fs::remove_dir_all(root).unwrap();
     }
 
