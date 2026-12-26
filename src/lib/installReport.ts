@@ -3,8 +3,10 @@ import type { UpdateOutcome } from "./api";
 export interface OutcomeSummary {
   /** Updates Windows Update reported as succeeded (code 2). */
   installed: number;
-  /** Outcome rows that did not succeed (failed, aborted, not started, or EULA not accepted). */
+  /** Outcome rows that did not succeed (failed, aborted or not started). */
   failed: UpdateOutcome[];
+  /** Never attempted: the license terms are the user's to accept, in Windows Update. */
+  awaitingEula: UpdateOutcome[];
   /** Selected updates the install call left without an outcome row (no longer returned by search). */
   missing: number;
 }
@@ -30,7 +32,8 @@ export function summarizeOutcomes(
 ): OutcomeSummary {
   return {
     installed: outcomes.filter((o) => o.resultCode === 2).length,
-    failed: outcomes.filter((o) => o.resultCode !== 2),
+    failed: outcomes.filter((o) => o.resultCode !== 2 && o.note !== "eula"),
+    awaitingEula: outcomes.filter((o) => o.resultCode !== 2 && o.note === "eula"),
     missing: installError ? 0 : Math.max(0, selected - outcomes.length),
   };
 }

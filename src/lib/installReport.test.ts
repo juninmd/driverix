@@ -33,11 +33,19 @@ describe("summarizeOutcomes", () => {
     expect(s.missing).toBe(2);
   });
 
-  test("failed, aborted and EULA-pending rows are failures, not installed", () => {
-    const eula = outcome(0, { note: "eula" });
-    const s = summarizeOutcomes(3, [outcome(2), eula, outcome(3)], null);
+  test("failed and aborted rows are failures, not installed", () => {
+    const s = summarizeOutcomes(3, [outcome(2), outcome(0), outcome(3)], null);
     expect(s.installed).toBe(1);
     expect(s.failed.map((o) => o.resultCode)).toEqual([0, 3]);
+    expect(s.missing).toBe(0);
+  });
+
+  test("an update waiting for its license terms did not fail", () => {
+    const eula = outcome(0, { note: "eula" });
+    const s = summarizeOutcomes(3, [outcome(2), eula, outcome(4)], null);
+    expect(s.installed).toBe(1);
+    expect(s.awaitingEula).toEqual([eula]);
+    expect(s.failed.map((o) => o.resultCode)).toEqual([4]);
     expect(s.missing).toBe(0);
   });
 });
