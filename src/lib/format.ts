@@ -54,6 +54,17 @@ export function formatUnix(secs: number): string {
   return new Date(secs * 1000).toLocaleString("pt-BR");
 }
 
+const RESTORE_POINTS: Record<string, string> = {
+  created: "ponto de restauração criado",
+  recent: "ponto de restauração das últimas 24 h",
+  skipped: "sem ponto de restauração",
+};
+
+/** The manifest stores a short code; an unknown one is shown as it is. */
+export function restorePointText(code: string): string {
+  return RESTORE_POINTS[code] ?? `ponto de restauração: ${code}`;
+}
+
 const OLD_DRIVER_YEARS = 3;
 
 /** Whole years from an ISO date to `now`, in UTC so the day never shifts; null when unknown. */

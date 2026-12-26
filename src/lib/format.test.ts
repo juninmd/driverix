@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { ageYears, formatBytes, formatDate, hresultHex, isOldDriver, problemText } from "./format";
+import { ageYears, formatBytes, formatDate, hresultHex, isOldDriver, problemText, restorePointText } from "./format";
 
 describe("hresultHex", () => {
   test("shows the unsigned form Windows documents", () => {
@@ -72,4 +72,10 @@ describe("isOldDriver", () => {
     expect(isOldDriver("2006-06-21", "Microsoft", now)).toBe(false);
     expect(isOldDriver(null, "Realtek", now)).toBe(false);
   });
+});
+
+test("the restore point code of a backup reads as text", () => {
+  expect(restorePointText("created")).toBe("ponto de restauração criado");
+  expect(restorePointText("skipped")).toBe("sem ponto de restauração");
+  expect(restorePointText("outro")).toBe("ponto de restauração: outro");
 });

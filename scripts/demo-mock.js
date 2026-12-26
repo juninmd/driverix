@@ -66,6 +66,7 @@
       id: "1730000000",
       createdUnix: 1730000000,
       restorePoint: "created",
+      sizeBytes: 46_400_000,
       entries: [
         {
           instanceIds: [devices[1].instanceId],
@@ -178,7 +179,7 @@
     load_devices: () => devices,
     load_hardware: () => hardware,
     scan_updates: () => ({ devices, offers }),
-    list_backups: () => backups,
+    list_backups: () => ({ backups, unreadable: [] }),
     cancel_operation: () => null,
     install_updates: ({ updateIds }) => ({
       backupId: "1790000000",

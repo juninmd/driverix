@@ -164,7 +164,9 @@ export default function App() {
         {tab === "devices" &&
           (result ? <Devices devices={devices} /> : <p className="empty">Faça uma busca para listar o hardware.</p>)}
         {tab === "hardware" && <Hardware state={hardware.state} onLoad={hardware.load} />}
-        {tab === "backups" && <Backups elevated={elevated} refreshKey={backupsKey} />}
+        {tab === "backups" && (
+          <Backups elevated={elevated} backupsDir={status?.backupsDir ?? ""} refreshKey={backupsKey} />
+        )}
       </main>
 
       {installing && (

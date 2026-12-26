@@ -92,6 +92,19 @@ export interface Backup {
   createdUnix: number;
   restorePoint: string;
   entries: BackupEntry[];
+  /** Space the backup takes on disk, manifest included. */
+  sizeBytes: number;
+}
+
+/** A backup folder whose manifest could not be read; the exported drivers may still be there. */
+export interface UnreadableBackup {
+  id: string;
+  reason: string;
+}
+
+export interface BackupListing {
+  backups: Backup[];
+  unreadable: UnreadableBackup[];
 }
 
 export interface RollbackReport {
@@ -129,7 +142,7 @@ export const api = {
   cancel: () => invoke<void>("cancel_operation"),
   install: (updateIds: string[], allowNoRestorePoint: boolean) =>
     invoke<InstallReport>("install_updates", { updateIds, allowNoRestorePoint }),
-  backups: () => invoke<Backup[]>("list_backups"),
+  backups: () => invoke<BackupListing>("list_backups"),
   rollback: (id: string) => invoke<RollbackReport>("rollback_backup", { id }),
   deleteBackup: (id: string) => invoke<void>("delete_backup", { id }),
   relaunchElevated: () => invoke<void>("relaunch_elevated"),
