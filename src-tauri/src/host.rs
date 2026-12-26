@@ -295,10 +295,7 @@ mod tests {
             if status.success() {
                 Ok(())
             } else {
-                Err(std::io::Error::new(
-                    std::io::ErrorKind::Other,
-                    "mklink failed",
-                ))
+                Err(std::io::Error::other("mklink failed"))
             }
         }
         #[cfg(not(windows))]
