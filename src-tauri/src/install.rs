@@ -3,6 +3,7 @@
 //! unless the restore point and every backup export succeeded first.
 
 use crate::backup::{self, Entry, Manifest};
+use crate::digest;
 use crate::error::{Error, Result};
 use crate::guard::is_oem_inf;
 use crate::host::{Host, UpdateOutcome};
@@ -110,8 +111,8 @@ pub fn install(
             "Já existe um backup com este identificador".into(),
         ));
     }
-    let entries = backup::plan_entries(&before, &target_ids);
-    for e in &entries {
+    let mut entries = backup::plan_entries(&before, &target_ids);
+    for e in &mut entries {
         let pkg = backup::package_dir(&dir, &e.old_inf);
         host.export_driver(&e.old_inf, &pkg)?;
         let has_files = std::fs::read_dir(&pkg)
@@ -123,6 +124,7 @@ pub fn install(
                 e.old_inf
             )));
         }
+        e.files = digest::of_package(&pkg)?;
     }
     // Written before the install so an interrupted run still leaves a usable record.
     backup::write_manifest(
@@ -204,6 +206,15 @@ pub fn rollback(host: &dyn Host, root: &Path, backup_id: &str) -> Result<Rollbac
                 pkg.display()
             ));
             continue;
+        }
+        if !e.files.is_empty() {
+            if let Err(why) = digest::verify(&pkg, &e.files) {
+                report.errors.push(format!(
+                    "{}: o backup não confere ({why}); o driver atual foi mantido",
+                    e.device_name
+                ));
+                continue;
+            }
         }
         let mut stale: Vec<&str> = current
             .iter()
