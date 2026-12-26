@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, type Backup, type RollbackReport, type UnreadableBackup } from "../lib/api";
-import { formatUnix } from "../lib/format";
+import { formatBytes, formatUnix, restorePointText } from "../lib/format";
 import { Dialog } from "./Dialog";
 
 interface Props {
@@ -62,6 +62,7 @@ export function Backups({ elevated, backupsDir, refreshKey }: Props) {
       </p>
     );
   }
+  const total = list.reduce((sum, b) => sum + b.sizeBytes, 0);
   if (list.length === 0 && unreadable.length === 0 && !error) {
     return <p className="empty">Nenhum backup ainda. Um backup é criado antes de cada instalação.</p>;
   }
@@ -110,14 +111,18 @@ export function Backups({ elevated, backupsDir, refreshKey }: Props) {
           </ul>
         </div>
       )}
-      <p className="summary">{list.length} backup(s), do mais recente ao mais antigo.</p>
+      {list.length > 0 && (
+        <p className="summary">
+          {list.length} backup(s), do mais recente ao mais antigo. Espaço em disco: {formatBytes(total)}.
+        </p>
+      )}
       <ul className="cards">
         {list.map((b) => (
           <li key={b.id}>
             <div>
               <div className="title">{formatUnix(b.createdUnix)}</div>
               <div className="sub">
-                {b.entries.length} pacote(s) · ponto de restauração: {b.restorePoint}
+                {formatBytes(b.sizeBytes)} · {b.entries.length} pacote(s) · {restorePointText(b.restorePoint)}
               </div>
               <div className="sub mono">{b.entries.map((e) => `${e.deviceName} ${e.oldVersion}`).join(" · ")}</div>
             </div>

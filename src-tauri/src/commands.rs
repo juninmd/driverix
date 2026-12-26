@@ -153,8 +153,11 @@ pub async fn install_updates(
 }
 
 #[tauri::command]
-pub fn list_backups() -> Listing {
-    backup::list(&sys::backups_root())
+pub async fn list_backups() -> Result<Listing, String> {
+    // Measuring the folders reads the disk, which must not hold the window.
+    tauri::async_runtime::spawn_blocking(|| backup::list(&sys::backups_root()))
+        .await
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]

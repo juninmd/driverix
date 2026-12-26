@@ -57,6 +57,14 @@ Detecta o hardware do Windows e atualiza os drivers pelo Windows Update, com pon
     <td align="center"><sub>Dispositivos: tudo o que o Windows enxerga</sub></td>
     <td align="center"><sub>Backups: um clique para voltar</sub></td>
   </tr>
+  <tr>
+    <td><img src="docs/screenshot-install.png" alt="Diálogo Instalar 3 atualizações com a lista de drivers e o aviso de que o ponto de restauração e o backup vêm antes" /></td>
+    <td><img src="docs/screenshot-result.png" alt="Diálogo Instalação concluída com 3 de 3 instaladas, 3 pacotes com backup e o pedido de reinício" /></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Antes de instalar: o que vai mudar e como voltar</sub></td>
+    <td align="center"><sub>Depois: o que foi instalado e o que falta fazer</sub></td>
+  </tr>
 </table>
 
 ## 🆚 Por que não usar Driver Easy, CCleaner ou Driver Booster?
@@ -76,7 +84,7 @@ Eles fazem o mesmo trabalho base (inventariar, achar versão mais nova, instalar
 
 ## 🚀 Uso
 
-Requer [Bun](https://bun.sh), [Rust](https://rustup.rs) e Windows 10 1607+ ou 11.
+Ainda não há instalador pronto para baixar. Por enquanto, rode pelo código, com [Bun](https://bun.sh), [Rust](https://rustup.rs) e Windows 10 1607+ ou 11.
 
 ```bash
 bun install          # dependências
@@ -95,7 +103,22 @@ cargo run --manifest-path src-tauri/Cargo.toml --bin driverix-cli -- hardware   
 cargo run --manifest-path src-tauri/Cargo.toml --bin driverix-cli -- scan --json    # ofertas
 ```
 
-Códigos de saída do `scan`: `0` ok; `3` lista lida mas o Windows Update falhou (sem ofertas não significa tudo em dia).
+Códigos de saída: `0` ok; `1` a leitura falhou; `2` comando desconhecido; `3`, só no `scan`, lista lida mas o Windows Update falhou (sem ofertas não significa tudo em dia).
+
+## 🆘 Se algo der errado
+
+Tente nesta ordem, do mais simples ao mais amplo:
+
+1. **Aba Backups → Restaurar.** Reinstala o pacote que o dispositivo usava antes e confere se a versão antiga voltou.
+2. **Restauração do Sistema.** Abra `rstrui.exe` e escolha o ponto criado antes da instalação. Serve também para drivers que vêm com o Windows, que não entram no backup.
+3. **Na mão, se o Driverix não abrir.** Cada backup é uma pasta comum, com um `manifest.json` que diz qual dispositivo usava cada pacote. Em um terminal como administrador:
+
+   ```powershell
+   dir $env:SystemDrive\ProgramData\Driverix\backups
+   pnputil /add-driver "$env:SystemDrive\ProgramData\Driverix\backups\<backup>\<oemN>\*.inf" /install
+   ```
+
+   É o mesmo comando que o app usa. O Windows mantém o driver mais novo se ele ainda estiver lá: nesse caso, remova-o antes no Gerenciador de Dispositivos, com a opção de tentar remover o driver.
 
 ## ⚠️ Limites conhecidos
 
