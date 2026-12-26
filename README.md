@@ -124,7 +124,7 @@ Tente nesta ordem, do mais simples ao mais amplo:
 
 - **Cobertura = o que a Microsoft publica.** Drivers de GPU lançados ontem pela NVIDIA, AMD ou Intel podem ainda não estar no Windows Update. Fontes de fabricante ficaram de fora de propósito: os endpoints são não documentados ou com termos que restringem automação.
 - **Instalar e restaurar não rodaram numa máquina real elevada.** Ordem das etapas, abortos e manifestos estão cobertos por testes com `Host` falso; `icacls`, `pnputil` e a instalação via Windows Update, não.
-- **A aba Hardware ainda não rodou numa máquina Windows real:** o parser e a formatação têm testes, o script de coleta (`hardware.ps1`) não. `driverix-cli hardware` ajuda a conferir.
+- **A aba Hardware rodou em Windows Server virtual, a cada PR na CI, e ainda não num PC de mesa ou notebook.** `driverix-cli hardware` ajuda a conferir no seu.
 - Só Windows 10 1607+ e 11 (usa `pnputil /export-driver`). Drivers inbox (que não são `oem*.inf`) não são exportáveis; para eles, o ponto de restauração é o caminho de volta.
 
 ## 🗺️ Roadmap

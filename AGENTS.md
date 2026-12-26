@@ -49,7 +49,7 @@ Driverix: Tauri 2 desktop driver updater for Windows. Rust backend (`src-tauri/`
 
 - PowerShell read from stdin ends a block at the first blank line and exits 0 with no output; that is why scripts travel as `-EncodedCommand`.
 - The Windows Update search takes ~1 minute on a cold machine; it is cancellable by killing the child.
-- `scripts/hardware.ps1` was written and its output parsing tested without a Windows machine; run `driverix-cli hardware` on a real one before a release.
+- CI runs `scripts/hardware.ps1` and `inventory.ps1` on a Windows Server virtual machine (`tests/windows_read_only.rs`; the report is in the job log). GPU memory, battery and real disks still need `driverix-cli hardware` on a PC.
 - Install and rollback paths are covered by fake-`Host` unit tests only; they need a manual run on a real elevated machine before a release.
 
 <!-- base-actions-main-policy -->
