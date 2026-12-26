@@ -15,19 +15,32 @@ foreach ($u in $result.Updates) {
 if ($coll.Count -gt 0) {
   $dl = $session.CreateUpdateDownloader()
   $dl.Updates = $coll
-  [void]$dl.Download()
-  $inst = $session.CreateUpdateInstaller()
-  $inst.Updates = $coll
-  $res = $inst.Install()
+  $got = $dl.Download()
+  # Installing an update that did not arrive fails with a generic code that hides the real cause.
+  $ready = New-Object -ComObject Microsoft.Update.UpdateColl
   for ($i = 0; $i -lt $coll.Count; $i++) {
-    $r = $res.GetUpdateResult($i)
-    [void]$out.Add([pscustomobject]@{
-      updateId = [string]$coll.Item($i).Identity.UpdateID
-      resultCode = [int]$r.ResultCode
-      hresult = [int]$r.HResult
-      rebootRequired = [bool]$r.RebootRequired
-      note = ''
-    })
+    $u = $coll.Item($i)
+    $r = $got.GetUpdateResult($i)
+    if ($u.IsDownloaded -or [int]$r.ResultCode -eq 2) {
+      [void]$ready.Add($u)
+    } else {
+      [void]$out.Add([pscustomobject]@{ updateId = [string]$u.Identity.UpdateID; resultCode = [int]$r.ResultCode; hresult = [int]$r.HResult; rebootRequired = $false; note = 'download' })
+    }
+  }
+  if ($ready.Count -gt 0) {
+    $inst = $session.CreateUpdateInstaller()
+    $inst.Updates = $ready
+    $res = $inst.Install()
+    for ($i = 0; $i -lt $ready.Count; $i++) {
+      $r = $res.GetUpdateResult($i)
+      [void]$out.Add([pscustomobject]@{
+        updateId = [string]$ready.Item($i).Identity.UpdateID
+        resultCode = [int]$r.ResultCode
+        hresult = [int]$r.HResult
+        rebootRequired = [bool]$r.RebootRequired
+        note = ''
+      })
+    }
   }
 }
 ConvertTo-Json -InputObject @($out) -Depth 3 -Compress

@@ -47,6 +47,10 @@ describe("outcomeNote", () => {
     expect(outcomeNote("eula")).toContain("EULA não aceita");
   });
 
+  test("explains a failed download", () => {
+    expect(outcomeNote("download")).toContain("download falhou");
+  });
+
   test("passes unknown notes through", () => {
     expect(outcomeNote("reboot pendente")).toBe("reboot pendente");
   });

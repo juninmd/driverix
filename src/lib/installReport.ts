@@ -11,6 +11,7 @@ export interface OutcomeSummary {
 
 const NOTES: Record<string, string> = {
   eula: "EULA não aceita; instale manualmente pelo Windows Update",
+  download: "o download falhou e nada foi instalado; confira a rede e o espaço em disco",
 };
 
 /** Backend notes are short machine codes; show pt-BR copy and pass unknown text through. */

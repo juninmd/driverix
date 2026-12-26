@@ -268,6 +268,28 @@ mod tests {
         }
     }
 
+    /// Fake Windows Update objects, so it is safe anywhere. Elsewhere than Windows, run it with
+    /// `DRIVERIX_PWSH=pwsh cargo test -- --ignored install_script`.
+    #[test]
+    #[cfg_attr(not(windows), ignore = "needs PowerShell")]
+    fn install_script_installs_only_what_was_downloaded() {
+        let shell = std::env::var_os("DRIVERIX_PWSH").map_or_else(
+            || crate::sys::system32(r"WindowsPowerShell\v1.0\powershell.exe"),
+            Into::into,
+        );
+        let out = Command::new(shell)
+            .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"])
+            .arg(
+                std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("scripts/tests/install_updates.tests.ps1"),
+            )
+            .output()
+            .expect("PowerShell did not start");
+        let text = String::from_utf8_lossy(&out.stdout);
+        assert!(out.status.success(), "{text}");
+        assert!(text.contains("all passed"), "{text}");
+    }
+
     #[test]
     fn output_at_the_limit_is_kept_whole() {
         let d = spawn_reader(Some(std::io::Cursor::new(b"0123456789".to_vec())), 10);
